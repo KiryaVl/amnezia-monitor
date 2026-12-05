@@ -1,0 +1,32 @@
+[Unit]
+Description=Amnezia Monitor routing diagnostics
+Wants=network-online.target
+After=network-online.target docker.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/amnezia-monitor
+ExecStart=/usr/bin/python3 -B /opt/amnezia-monitor/monitor.py --config /etc/amnezia-monitor/config.env
+Restart=on-failure
+RestartSec=10
+KillMode=control-group
+TimeoutStopSec=15
+UMask=0077
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+LogsDirectory=amnezia-monitor
+LogsDirectoryMode=0700
+ReadWritePaths=/var/log/amnezia-monitor
+StandardOutput=journal
+StandardError=journal
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=30
+
+[Install]
+WantedBy=multi-user.target
