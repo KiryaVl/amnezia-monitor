@@ -41,6 +41,31 @@ class Registry(unittest.TestCase):
 
 
 class Setup(unittest.TestCase):
+    def test_default_domains_are_original_327(self):
+        domains = m.load_domains(s.SOURCE/'domains.default.txt')
+        lines = (s.SOURCE/'domains.default.txt').read_text(encoding='utf-8').splitlines()
+        self.assertEqual(len(domains),327)
+        self.assertEqual(len(lines),327)
+        self.assertTrue({'max.ru','oneme.ru','vkvideo.ru','rutube.ru','nspk.ru',
+                         'cbrpay.ru','calls.okcdn.ru','rosavtodor.gov.ru'} <= domains)
+
+    def test_new_install_defaults_to_bundled_list(self):
+        with patch('setup_monitor.input',return_value=''):
+            self.assertEqual(s.choose_domains(''),(s.SOURCE/'domains.default.txt').read_text(encoding='utf-8'))
+
+    def test_update_preserves_custom_list(self):
+        with patch('setup_monitor.input',return_value='') as prompt:
+            self.assertEqual(s.choose_domains('private.example\n'),'private.example\n')
+            self.assertEqual(prompt.call_count,1)
+
+    def test_explicit_reset_to_defaults(self):
+        with patch('setup_monitor.yes',side_effect=[True,True]):
+            self.assertEqual(s.choose_domains('custom.example\n'),(s.SOURCE/'domains.default.txt').read_text(encoding='utf-8'))
+
+    def test_custom_domains_still_supported(self):
+        with patch('setup_monitor.yes',return_value=False),patch('setup_monitor.ask',return_value='example.com,example.org'):
+            self.assertEqual(s.choose_domains(''),'example.com\nexample.org\n')
+
     def test_install_then_update_end_to_end_with_fake_system(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

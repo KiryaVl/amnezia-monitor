@@ -125,7 +125,18 @@ def wizard(values, domains):
     values['INCLUDE_SOURCE_IP'] = '1' if yes('Показывать VPN-IP?',values.get('INCLUDE_SOURCE_IP','1') == '1') else '0'
     values['EVENT_LOG'] = '1' if yes('Сохранять события на диске?',values.get('EVENT_LOG','0') == '1') else '0'
     values['CLIENT_REFRESH_SECONDS'] = '300'
-    if not domains or yes('Заменить текущий список доменов?', False):
+    domains = choose_domains(domains)
+    return values, domains
+
+
+def choose_domains(domains):
+    if domains and not yes('Заменить текущий список доменов?', False):
+        return domains
+    if yes('Использовать стандартный список проекта (327 доменов)?', True):
+        path = SOURCE/'domains.default.txt'
+        load_domains(path)
+        return path.read_text(encoding='utf-8')
+    else:
         entered = ask('Домены через запятую ИЛИ абсолютный путь к локальному списку')
         if entered.startswith('/'):
             domains = Path(entered).read_text(encoding='utf-8-sig')
@@ -134,14 +145,14 @@ def wizard(values, domains):
             if not all(names):
                 raise ValueError('Некорректный список доменов')
             domains = '\n'.join(names) + '\n'
-    return values, domains
+    return domains
 
 
 def deployment_files(values, domains):
     return {
         APP/'monitor.py': ((SOURCE/'monitor.py').read_bytes(),0o644),
         APP/'check_clients.py': ((SOURCE/'check_clients.py').read_bytes(),0o644),
-        APP/'VERSION': (b'1.1.0\n',0o644),
+        APP/'VERSION': (b'1.1.1\n',0o644),
         ETC/'config.env': (serialize(values).encode(),0o600),
         ETC/'domains.txt': (domains.encode(),0o600),
         UNIT: ((SOURCE/'systemd/amnezia-monitor.service').read_bytes(),0o644),
