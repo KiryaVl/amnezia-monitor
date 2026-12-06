@@ -1,24 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-[[ $EUID -eq 0 ]] || { echo 'Run with sudo'; exit 1; }
-for tool in python3 docker nsenter tshark systemctl; do
-  command -v "$tool" >/dev/null || { echo "Missing prerequisite: $tool"; exit 1; }
-done
-[[ ! -e /opt/amnezia-monitor ]] || { echo 'Installation exists; use update.sh'; exit 1; }
-python3 -B -m unittest discover -s tests -v
-install -d -m 0755 /opt/amnezia-monitor
-install -d -m 0700 /etc/amnezia-monitor /var/log/amnezia-monitor
-install -m 0644 monitor.py check_clients.py /opt/amnezia-monitor/
-if [[ ! -e /etc/amnezia-monitor/config.env ]]; then
-  install -m 0600 config.env.example /etc/amnezia-monitor/config.env
+[[ $EUID -eq 0 ]] || { echo 'Запустите: sudo bash install.sh'; exit 1; }
+exec 9>/run/lock/amnezia-monitor-install.lock
+flock -n 9 || { echo 'Другой установщик уже запущен.'; exit 1; }
+command -v docker >/dev/null || { echo 'Сначала установите и настройте Docker AmneziaWG.'; exit 1; }
+command -v systemctl >/dev/null || { echo 'Требуется Linux с systemd.'; exit 1; }
+missing=0
+for tool in python3 tshark nsenter; do command -v "$tool" >/dev/null || missing=1; done
+if [[ $missing -eq 1 ]]; then
+  command -v apt-get >/dev/null || { echo 'Установите python3, tshark, util-linux вручную.'; exit 1; }
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y python3 tshark util-linux ca-certificates
 fi
-if [[ ! -e /etc/amnezia-monitor/domains.txt ]]; then
-  install -m 0600 domains.example.txt /etc/amnezia-monitor/domains.txt
-fi
-install -m 0644 systemd/amnezia-monitor.service /etc/systemd/system/amnezia-monitor.service
-install -d -m 0755 /etc/systemd/system/amnezia-monitor.service.d
-install -m 0644 systemd/limits.conf /etc/systemd/system/amnezia-monitor.service.d/limits.conf
-systemctl daemon-reload
-echo 'Installed, NOT started. Edit /etc/amnezia-monitor/config.env and domains.txt.'
-echo 'Validate with python3 -B /opt/amnezia-monitor/monitor.py --check, then enable the service.'
+python3 -B -m unittest discover -s tests -q
+python3 -B setup_monitor.py "$@"

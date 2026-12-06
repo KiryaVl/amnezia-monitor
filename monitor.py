@@ -49,7 +49,7 @@ class Config:
     event_log: bool = False
     rotation: int = 300
     cooldown: int = 600
-    refresh: int = 60
+    refresh: int = 300
     per_minute: int = 20
     log_bytes: int = 1048576
     log_backups: int = 3
@@ -168,6 +168,40 @@ def load_clients(c):
     table = command(['docker','exec',c.container,'cat',c.table])
     active = command(['docker','exec',c.container,'awg','show',c.interface,'allowed-ips'])
     return client_map(json.loads(table), active)
+
+
+class ClientRegistry:
+    """Refresh independently of capture traffic; publish complete snapshots."""
+    def __init__(self, config, loader=load_clients):
+        self.config, self.loader = config, loader
+        self.lock = threading.Lock()
+        self.clients = {}
+        self.available = False
+
+    def refresh(self):
+        try:
+            clients = self.loader(self.config)
+            available = True
+        except (OSError, ValueError, subprocess.SubprocessError):
+            clients, available = {}, False
+            LOG.warning('client_lookup_failed')
+        with self.lock:
+            self.clients, self.available = clients, available
+        if available:
+            LOG.info('client_registry_refreshed count=%d', len(clients))
+
+    def name(self, address):
+        with self.lock:
+            if not self.available:
+                return 'список профилей временно недоступен'
+            return self.clients.get(address, 'нет сопоставления в конфигурации AWG')
+
+    def worker(self, stop):
+        while not stop.is_set():
+            started = time.monotonic()
+            self.refresh()
+            if stop.wait(max(0, self.config.refresh - (time.monotonic() - started))):
+                break
 
 
 def clean(value):
@@ -314,7 +348,13 @@ def run(c):
         events.addHandler(RotatingFileHandler(folder/'events.log',maxBytes=c.log_bytes,backupCount=c.log_backups,encoding='utf-8',delay=True))
         events.setLevel(logging.INFO)
     gate = Gate(c.cooldown, c.per_minute)
-    clients, refreshed = {}, 0
+    registry = ClientRegistry(c)
+    if c.profiles:
+        registry.refresh()  # First snapshot before the first captured event.
+        def refresh_loop():
+            if not stop.wait(c.refresh):
+                registry.worker(stop)
+        threading.Thread(target=refresh_loop, daemon=True).start()
     while not stop.is_set():
         try:
             domains = load_domains(c.domains)
@@ -335,14 +375,7 @@ def run(c):
                 now = time.monotonic()
                 if not event or not gate.accept(event, now):
                     continue
-                if c.profiles and now - refreshed >= c.refresh:
-                    try:
-                        clients = load_clients(c)
-                    except (OSError, ValueError, subprocess.SubprocessError):
-                        clients = {}  # Never retain stale identities after lookup failure.
-                        LOG.warning('client_lookup_failed')
-                    refreshed = now
-                text = message(c,event,clients.get(event.source))
+                text = message(c,event,registry.name(event.source) if c.profiles else None)
                 if c.event_log:
                     events.info(text)
                 if c.token:
