@@ -152,7 +152,7 @@ def deployment_files(values, domains):
     return {
         APP/'monitor.py': ((SOURCE/'monitor.py').read_bytes(),0o644),
         APP/'check_clients.py': ((SOURCE/'check_clients.py').read_bytes(),0o644),
-        APP/'VERSION': (b'1.1.1\n',0o644),
+        APP/'VERSION': (b'1.1.2\n',0o644),
         ETC/'config.env': (serialize(values).encode(),0o600),
         ETC/'domains.txt': (domains.encode(),0o600),
         UNIT: ((SOURCE/'systemd/amnezia-monitor.service').read_bytes(),0o644),
@@ -255,7 +255,7 @@ def main():
             print('Не удалось прочитать список профилей. Проверьте путь clientsTable и интерфейс.')
             return 2
     if c.token and yes('Отправить тестовое сообщение всем указанным получателям?',True):
-        outcomes = [send_one(c.token,chat,'Amnezia Monitor: проверка настройки Telegram.')[0] for chat in c.recipients]
+        outcomes = [send_one(c.token,chat,'✅ Amnezia Monitor: проверка настройки Telegram.')[0] for chat in c.recipients]
         print('Успешных отправок:',sum(outcomes),'из',len(outcomes))
         if not all(outcomes) and not yes('Есть ошибки доставки. Всё равно продолжить?',False):
             return 2

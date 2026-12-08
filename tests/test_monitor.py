@@ -144,7 +144,8 @@ class Telegram(unittest.TestCase):
             self.assertEqual(m.send_one('synthetic','test','hello'),(True,0))
             body = json.loads(call.call_args.args[0].data)
             self.assertNotIn('parse_mode',body)
-            self.assertTrue(body['protect_content'])
+            self.assertIs(body['protect_content'], False)
+            self.assertEqual(body['text'], 'hello')
 
     def test_429_bounded_retry(self):
         exc = HTTPError('https://example.invalid',429,'rate limited',{},io.BytesIO(b'{"parameters":{"retry_after":9999}}'))

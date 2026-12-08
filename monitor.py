@@ -259,20 +259,20 @@ class Gate:
 
 
 def message(c, event, name=None):
-    lines = ['Amnezia Monitor — Routing', 'Сервер: ' + clean(c.server)]
+    lines = ['⚠️ Amnezia Monitor — Routing', '', '🖥️ Сервер: ' + clean(c.server)]
     if c.profiles:
-        lines.append('VPN-профиль: ' + (name or 'не определён'))
+        lines.append('👤 VPN-профиль: ' + (name or 'не определён'))
     if c.source_ip:
-        lines.append('VPN IP: ' + event.source)
-    lines += ['Ресурс: ' + event.domain, 'IP назначения: ' + event.destination,
-              f'Протокол: {event.protocol}/{event.port}', 'Событие: видимый TLS SNI',
-              'Время UTC: ' + datetime.now(timezone.utc).isoformat(timespec='seconds')]
+        lines.append('🔌 VPN IP: ' + event.source)
+    lines += ['🌐 Ресурс: ' + event.domain, '🎯 IP назначения: ' + event.destination,
+              f'📡 Протокол: {event.protocol}/{event.port}', '🔎 Событие: видимый TLS SNI',
+              '🕒 Время UTC: ' + datetime.now(timezone.utc).isoformat(timespec='seconds')]
     return '\n'.join(lines)
 
 
 def send_one(token, chat, text):
     """Return (success, retry delay). Never log exception URLs or response bodies."""
-    data = json.dumps({'chat_id':chat,'text':text,'protect_content':True}).encode()
+    data = json.dumps({'chat_id':chat,'text':text,'protect_content':False}).encode()
     req = request.Request('https://api.telegram.org/bot' + token + '/sendMessage', data=data,
                           headers={'Content-Type':'application/json'})
     try:
